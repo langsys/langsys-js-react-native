@@ -6,8 +6,8 @@ import { subscribeToAppDeparture } from './teardown.js';
 /**
  * The departure signal the binding hands the core: fire once each time the app
  * leaves `active`. In-process, no server involved — tier `n/a (pure)`. What the
- * core does when it fires is proven against the contract fixture in
- * `rn-teardown.test.ts`.
+ * core does when it fires is proven on the SDK test clone in
+ * `rn-teardown.contract.test.ts`.
  */
 
 // From `active`: out (fire), on to background, back, out (fire), back, out (fire), back.

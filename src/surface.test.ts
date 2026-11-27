@@ -10,8 +10,7 @@ import * as rn from './index.js';
  *
  * The expected member list is derived from the core at test time, never typed
  * here: a hand-written list reproduces in the verifier the defect it exists to
- * catch. That defect was real in this repo — the previous wrapper class listed
- * each method, and `seedCatalog` and `setWriteGrant` were simply never added.
+ * catch, a member the core has and the binding cannot reach.
  *
  * PUBLIC is decided by the core's `.d.ts`, scoped to the singleton's class.
  * TypeScript's `private` is erased at runtime, so a runtime walk alone reports
@@ -63,9 +62,22 @@ describe('BIND-6 — LangsysApp is the core singleton, by reference', () => {
     it('positive control: the .d.ts classification reads the class and excludes something', () => {
         // If nothing is classified private, the rows below are just a runtime
         // walk and prove less than they appear to.
-        expect(privates.has('resolveLocale')).toBe(true);
+        expect(privates.has('config')).toBe(true);
         expect(privates.has('getCountries')).toBe(false);
-        expect(publicSurface).toEqual(expect.arrayContaining(['init', 't', 'refresh', 'seedCatalog', 'setWriteGrant']));
+        expect(publicSurface).not.toContain('config');
+        expect(publicSurface).toEqual(
+            expect.arrayContaining([
+                'init',
+                't',
+                'refresh',
+                'seedCatalog',
+                'setWriteGrant',
+                'isConfigured',
+                'localeHeaders',
+                'getLocales',
+                'getDialCodes',
+            ])
+        );
         expect(publicSurface.length).toBeGreaterThan(15);
     });
 
@@ -73,7 +85,7 @@ describe('BIND-6 — LangsysApp is the core singleton, by reference', () => {
         expect(rn.LangsysApp).toBe(core.LangsysApp);
     });
 
-    it('reaches every public core member, including the two the old wrapper never listed', () => {
+    it('reaches every public core member', () => {
         expect(missingFrom(rn.LangsysApp, publicSurface)).toEqual([]);
         expect(rn.LangsysApp.seedCatalog).toBe(core.LangsysApp.seedCatalog);
         expect(rn.LangsysApp.setWriteGrant).toBe(core.LangsysApp.setWriteGrant);
@@ -87,7 +99,7 @@ describe('BIND-6 — LangsysApp is the core singleton, by reference', () => {
         expect(missingFrom(hiding, publicSurface)).toEqual(['seedCatalog']);
     });
 
-    it('survives destructuring — nothing is re-bound', () => {
+    it('a destructured member is the core’s own function, not a re-bound copy', () => {
         const { detectPreferredLocale, seedCatalog } = rn.LangsysApp;
         expect(detectPreferredLocale).toBe(core.LangsysApp.detectPreferredLocale);
         expect(seedCatalog).toBe(core.LangsysApp.seedCatalog);
@@ -113,6 +125,11 @@ describe('BIND-6 — core values re-exported by reference', () => {
         ['templateMarkers', core.templateMarkers],
         ['DEFAULT_SERVER_MESSAGE_CATEGORY', core.DEFAULT_SERVER_MESSAGE_CATEGORY],
         ['SnapshotError', core.SnapshotError],
+        ['inCategory', core.inCategory],
+        ['isCategoryRef', core.isCategoryRef],
+        ['localeHeaders', core.localeHeaders],
+        ['LangsysConfigurationError', core.LangsysConfigurationError],
+        ['LegacyFormatError', core.LegacyFormatError],
     ];
 
     for (const [name, value] of byReference) {

@@ -1,0 +1,40 @@
+{
+    "projects": [
+        {
+            "id": "81000600-0001-4000-8000-000000000000",
+            "title": "react move base#1 p1",
+            "base_locale": "en-us",
+            "target_locales": [
+                "es-es"
+            ],
+            "phrases": [
+                {
+                    "category": "Header",
+                    "phrase": "Buy now",
+                    "translations": {
+                        "es-es": "Comprá ya"
+                    }
+                },
+                {
+                    "category": "Header",
+                    "phrase": "Not moved",
+                    "translations": {
+                        "es-es": "Sin mover"
+                    }
+                }
+            ],
+            "user": {
+                "token": "162501|d65939c4d8383bbbe599ee569926596675f2c7f8",
+                "device_id": "rn-move-1"
+            }
+        }
+    ],
+    "keys": [
+        {
+            "id": "81000601-0001-4000-8000-000000000000",
+            "key": "rn-move-1-k-writer",
+            "project": "81000600-0001-4000-8000-000000000000",
+            "type": "write"
+        }
+    ]
+}

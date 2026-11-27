@@ -1,0 +1,40 @@
+{
+    "projects": [
+        {
+            "id": "81000300-0001-4000-8000-000000000000",
+            "title": "react snapshot base#1 p1",
+            "base_locale": "en-us",
+            "target_locales": [
+                "es-es"
+            ],
+            "phrases": [
+                {
+                    "category": "Marketing",
+                    "phrase": "Pricing",
+                    "translations": {
+                        "es-es": "Precios"
+                    }
+                },
+                {
+                    "category": "Marketing",
+                    "phrase": "Checkout",
+                    "translations": {
+                        "es-es": "Pagar"
+                    }
+                }
+            ],
+            "user": {
+                "token": "161001|cafb50b8f3bfd3db221b43051afcb233f864869a",
+                "device_id": "rn-snapshot-1"
+            }
+        }
+    ],
+    "keys": [
+        {
+            "id": "81000301-0001-4000-8000-000000000000",
+            "key": "rn-snapshot-1-k-reader",
+            "project": "81000300-0001-4000-8000-000000000000",
+            "type": "read"
+        }
+    ]
+}

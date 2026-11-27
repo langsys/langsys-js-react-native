@@ -17,7 +17,10 @@
         "resolveJsonModule": true,
         "isolatedModules": true,
         "verbatimModuleSyntax": true,
-        "outDir": "dist"
+        "outDir": "dist",
+        "paths": {
+            "langsys-js-react-native": ["./src/index.ts"]
+        }
     },
     "include": ["src/**/*.ts", "types-shim/**/*.d.ts"],
     "exclude": ["node_modules", "dist"]

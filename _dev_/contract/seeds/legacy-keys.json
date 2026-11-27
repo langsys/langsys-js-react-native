@@ -1,0 +1,33 @@
+{
+    "projects": [
+        {
+            "id": "81000200-0001-4000-8000-000000000000",
+            "title": "react legacy-keys base#1 p1",
+            "base_locale": "en-us",
+            "target_locales": [
+                "es-es"
+            ],
+            "phrases": [
+                {
+                    "category": "checkout",
+                    "phrase": "Place order",
+                    "translations": {
+                        "es-es": "Realizar pedido"
+                    }
+                }
+            ],
+            "user": {
+                "token": "160501|7af9f5efbf8bb1963e0687d1e1820cff687cb55a",
+                "device_id": "rn-legacy-keys-1"
+            }
+        }
+    ],
+    "keys": [
+        {
+            "id": "81000201-0001-4000-8000-000000000000",
+            "key": "rn-legacy-keys-1-k-writer",
+            "project": "81000200-0001-4000-8000-000000000000",
+            "type": "write"
+        }
+    ]
+}

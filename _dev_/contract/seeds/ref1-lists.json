@@ -1,0 +1,24 @@
+{
+    "projects": [
+        {
+            "id": "81000500-0001-4000-8000-000000000000",
+            "title": "react ref1-lists lists#1 p1",
+            "base_locale": "en-us",
+            "target_locales": [
+                "es-es"
+            ],
+            "user": {
+                "token": "162001|d1202a9261d1f8705ba575f944e2134c527b1e82",
+                "device_id": "rn-ref1-lists-1"
+            }
+        }
+    ],
+    "keys": [
+        {
+            "id": "81000501-0001-4000-8000-000000000000",
+            "key": "rn-ref1-lists-1-k-reader",
+            "project": "81000500-0001-4000-8000-000000000000",
+            "type": "read"
+        }
+    ]
+}

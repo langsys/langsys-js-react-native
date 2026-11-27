@@ -2,19 +2,19 @@
  * langsys-js-react-native — React Native binding over `langsys-js-typescript`.
  * EXPERIMENTAL (hooks-first).
  *
- * What works today: the entire `t()` pipeline — catalog fetch (global
- * `fetch`), locale switching, ICU interpolation via Hermes `Intl`, token
- * discovery with write keys — plus the same hooks as the web React binding
- * (`useSyncExternalStore` is core React, not DOM).
+ * The whole `t()` pipeline runs on Hermes: catalog fetch through global
+ * `fetch`, locale switching, plural and gender forms through Hermes `Intl`, and
+ * registration from write-enabled sessions, behind the same hooks as the web
+ * React binding (`useSyncExternalStore` is core React, not DOM).
  *
- * What's deliberately absent: `<Translate>` (the web version walks an HTML
- * tree that doesn't exist in RN) and `<Phrase>` (portable in principle via the
- * base SDK's markup-token scheme, but it needs an RN-native encoder — on the
- * roadmap). `<DontTranslate>` ships as an API-parity `<Text>` pass-through.
+ * Absent by design: `<Translate>` and `<Phrase>`, which walk a DOM tree that
+ * React Native does not have. Coverage is explicit: what an app passes to
+ * `t()` translates. `<DontTranslate>` ships as an API-parity `<Text>`
+ * pass-through.
  *
- * Storage: RN has no `localStorage`, so out of the box the catalog cache is
- * in-memory (cold starts refetch). Inject a synchronous adapter at startup —
- * MMKV fits perfectly — via `setPersistStorage`:
+ * Storage: React Native has no `localStorage`, so out of the box the catalog
+ * cache is in memory and a cold start refetches it. Inject a synchronous adapter
+ * at startup (MMKV fits) through `setPersistStorage`:
  *
  *   import { MMKV } from 'react-native-mmkv';
  *   import { setPersistStorage } from 'langsys-js-react-native';
@@ -25,6 +25,9 @@
  *       setItem: (key, value) => storage.set(key, value),
  *   });
  *   // then LangsysApp.init(...) as usual
+ *
+ * Values in `t()` text become placeholders through the build transform,
+ * `langsys-js-react-native/babel` (see `./transform/babel.ts`).
  */
 
 // Wires React Native's AppState to the core's teardown flush (see ./teardown.ts).
@@ -32,7 +35,11 @@ import './teardown.js';
 
 import {
     LangsysApp as _LangsysApp,
+    type CatalogSnapshot,
+    type CategoryMoveOptions,
+    type CategoryRef,
     type ExtractParamKeys,
+    type LegacyKeyFile,
     type ParamPrimitive,
     type ParamsFor,
     type PersistStorage,
@@ -42,11 +49,20 @@ import {
     type TranslationParams,
     type WriteGrant,
     type iCategories,
+    type iCountry,
+    type iCountryDialCode,
+    type iCountryList,
+    type iCurrency,
+    type iCurrencyList,
     type iLangsysInitConfig as iVanillaInitConfig,
     type iLangsysResponse,
+    type iLanguageName,
     type iLocaleData,
+    type iLocaleDefault,
     type iLocaleFlat,
     type iTranslations,
+    type RegistrationReason,
+    type RegistrationResult,
 } from 'langsys-js-typescript';
 
 // Reactive primitives (raw signals) — re-exported for advanced/direct
@@ -84,7 +100,19 @@ export {
 // Bundled catalog snapshots (SNAP): `LangsysApp.loadSnapshot` seeds the catalog
 // synchronously from a snapshot shipped with the app, and throws `SnapshotError`,
 // naming the reason, for one that was edited or is not a snapshot.
-export { SnapshotError, type CatalogSnapshot, type SnapshotRefusal } from 'langsys-js-typescript';
+export { SnapshotError, type SnapshotRefusal } from 'langsys-js-typescript';
+
+// Content moved between categories (MOVE): `t('Buy now', inCategory('Checkout', { previousCategory: 'Header' }))`
+// renders and registers under `Checkout`, and shows `Header`'s translation until `Checkout` has one.
+export { inCategory, isCategoryRef } from 'langsys-js-typescript';
+
+// The request header naming the user's language, for an app's calls to its own API (FRM-6):
+// `fetch(url, { headers: { ...localeHeaders() } })`.
+export { localeHeaders } from 'langsys-js-typescript';
+
+// Thrown at first use under `requireCredentials` when `init()` had no key or project id (WIRE-4);
+// a legacy key file the core cannot read throws `LegacyFormatError` from `init()` (MIG).
+export { LangsysConfigurationError, LegacyFormatError } from 'langsys-js-typescript';
 
 // Storage injection (see module docs above) + locale canonicalization + API client.
 export { canonicalizeLocale, LangsysAppAPI, setPersistStorage } from 'langsys-js-typescript';
@@ -106,7 +134,11 @@ export { DontTranslate, type DontTranslateProps } from './components/DontTransla
 
 // Type re-exports.
 export type {
+    CatalogSnapshot,
+    CategoryMoveOptions,
+    CategoryRef,
     ExtractParamKeys,
+    LegacyKeyFile,
     ParamPrimitive,
     ParamsFor,
     PersistStorage,
@@ -114,10 +146,19 @@ export type {
     TArgs,
     TFunction,
     TranslationParams,
+    RegistrationReason,
+    RegistrationResult,
     WriteGrant,
     iCategories,
+    iCountry,
+    iCountryDialCode,
+    iCountryList,
+    iCurrency,
+    iCurrencyList,
     iLangsysResponse,
+    iLanguageName,
     iLocaleData,
+    iLocaleDefault,
     iLocaleFlat,
     iTranslations,
 };
@@ -135,13 +176,13 @@ export interface iLangsysInitConfig extends Omit<iVanillaInitConfig, 'UserLocale
  * RN SDK entry point — the core singleton itself, re-exported **by reference**,
  * with `init` narrowed to the RN-flavoured config.
  *
- * Deliberately not a wrapper class. The previous one listed each core method
- * and delegated it, and a list like that goes stale silently: `seedCatalog` and
- * `setWriteGrant` were never added to it, so neither was reachable here. A
- * by-reference export cannot fall behind — a public member added to the core
- * is reachable the moment it exists — and it preserves identity, so `this`
- * binds and destructuring works. Sound only because the class overrode no
- * behaviour: every member was a straight delegation.
+ * Not a wrapper class that delegates each core method: a list of methods goes
+ * stale silently, and a member the core adds later is unreachable here until
+ * someone adds it too. A by-reference export cannot fall behind — a public
+ * member added to the core is reachable the moment it exists — and it
+ * preserves identity: `LangsysApp.x` is the core's own member, called on the
+ * core's own object. Its methods read `this`, so call them on `LangsysApp`,
+ * not destructured. Sound because the binding overrides no core behaviour.
  *
  * `Omit<typeof _LangsysApp, 'init'>` is keyof-mapped, so it does not widen the
  * core's `private` members. Pinned by `src/surface.test.ts`.

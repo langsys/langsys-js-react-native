@@ -1,3 +1,7 @@
 CONFORMANCE.md
 contract-fixture/
 vectors/
+# Rendered by src/seed-files.test.ts and read byte for byte by the SDK test clone.
+_dev_/contract/seeds/
+# The core's checker, kept as close to its source as its one change allows.
+_dev_/tally-conformance.mjs

@@ -1,0 +1,27 @@
+{
+    "projects": [
+        {
+            "id": "81000100-0001-4000-8000-000000000000",
+            "title": "react teardown base#1 p1",
+            "base_locale": "en-us",
+            "phrases": [
+                {
+                    "category": "UI",
+                    "phrase": "Known"
+                }
+            ],
+            "user": {
+                "token": "160001|a25a42dea0cfcb5e7ae982aa223dce6e73bc3aa8",
+                "device_id": "rn-teardown-1"
+            }
+        }
+    ],
+    "keys": [
+        {
+            "id": "81000101-0001-4000-8000-000000000000",
+            "key": "rn-teardown-1-k-writer",
+            "project": "81000100-0001-4000-8000-000000000000",
+            "type": "write"
+        }
+    ]
+}

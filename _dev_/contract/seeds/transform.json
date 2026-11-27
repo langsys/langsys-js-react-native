@@ -1,0 +1,24 @@
+{
+    "projects": [
+        {
+            "id": "81000400-0001-4000-8000-000000000000",
+            "title": "react transform base#1 p1",
+            "base_locale": "en-us",
+            "target_locales": [
+                "es-es"
+            ],
+            "user": {
+                "token": "161501|f8d2746064e18fb3ecf3bb6ae9b7014d5dd0a349",
+                "device_id": "rn-transform-1"
+            }
+        }
+    ],
+    "keys": [
+        {
+            "id": "81000401-0001-4000-8000-000000000000",
+            "key": "rn-transform-1-k-writer",
+            "project": "81000400-0001-4000-8000-000000000000",
+            "type": "write"
+        }
+    ]
+}

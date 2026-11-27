@@ -57,10 +57,20 @@ function probe(pattern: RegExp, sources: Source[]): string[] {
 
 const synthetic = (code: string): Source[] => [{ file: 'synthetic.ts', text: code }];
 
-const sources: Source[] = walk(SRC_DIR).map((path) => ({
+const all: Source[] = walk(SRC_DIR).map((path) => ({
     file: relative(SRC_DIR, path),
     text: readFileSync(path, 'utf8'),
 }));
+
+/**
+ * The placeholder transform (`src/transform/`) runs in the app's build, never in the app: Metro
+ * loads it from the Babel config, and nothing the app imports reaches it. Its rows are VAR-2 and
+ * VAR-6. The absence probes below are about what the binding does at runtime, so they read the
+ * runtime sources only, and the split is pinned both ways.
+ */
+const isBuildTime = (file: string) => file.startsWith('transform/');
+const sources: Source[] = all.filter((s) => !isBuildTime(s.file));
+const buildTime: Source[] = all.filter((s) => isBuildTime(s.file));
 
 describe('probe controls', () => {
     it('reads the binding source — the file list is pinned', () => {
@@ -70,6 +80,13 @@ describe('probe controls', () => {
             'index.ts',
             'teardown.ts',
         ]);
+    });
+
+    it('the build-time sources are the transform alone, and no runtime source imports them', () => {
+        expect(buildTime.map((s) => s.file).sort()).toEqual(['transform/babel.ts', 'transform/naming.ts']);
+        expect(probe(/from '\.\/transform\//, sources)).toEqual([]);
+        // Firing control: an import of the transform from a runtime source is a hit.
+        expect(probe(/from '\.\/transform\//, synthetic("import x from './transform/babel.js';"))).toHaveLength(1);
     });
 
     it('stripping keeps code: constructs known to be present are found', () => {
@@ -174,7 +191,9 @@ const PROBES: Probe[] = [
     {
         rule: 'MIG-1..8',
         behaviour: 'legacy-key lookup or conversion',
-        pattern: /legacy|migrat|\{\{/i,
+        // The core's `LegacyFormatError` class and `LegacyKeyFile` type are re-exported by
+        // reference (BIND-6) and name no lookup; every other spelling of the word is a hit.
+        pattern: /legacy(?!FormatError\b|KeyFile\b)|migrat|\{\{/i,
         firesOn: 'const phrase = legacyFile[key] ?? key;',
     },
     {
@@ -197,6 +216,21 @@ describe('absence probes — each with a firing control', () => {
             });
         });
     }
+});
+
+describe('VAR-3: no value is marked — the runtime and the build-time sources write no marker', () => {
+    // React Native has no markup to mark: the transform turns every value into a param (VAR-6), and
+    // reading markers is the core's (VAR-3, delegated). Both source sets are read here.
+    const MARKER = /<!--\/?ls[:-]|data-ls-param|['"`]\/?ls:|comment:\s*['"`]\/?ls/;
+
+    it('firing control: the probe hits an emitted marker', () => {
+        expect(probe(MARKER, synthetic('const open = `<!--ls:${name}-->`;'))).toHaveLength(1);
+        expect(probe(MARKER, synthetic("node.attributes['data-ls-param'] = name;"))).toHaveLength(1);
+    });
+
+    it('absent from this binding, its transform included', () => {
+        expect(probe(MARKER, [...sources, ...buildTime])).toEqual([]);
+    });
 });
 
 /** Member names declared directly in one interface body. */
@@ -241,33 +275,91 @@ describe('BIND-4 — no configuration the core does not define', () => {
 });
 
 describe('CONF-1 — no conformance claim rests on what the SDK sent', () => {
-    // This file is excluded from its own scan: it holds the pattern below as a
-    // literal and asserts on nothing the SDK does. `_dev_/rn-teardown-probe.mjs`
-    // DOES intercept a send — it measures the REG-3 gap, which is rowed
-    // `not implemented` and claims nothing.
-    const SPY = /toHaveBeenCalled|toHaveBeenLastCalledWith|\.mock\.calls|vi\.spyOn|vi\.fn\(|getRequests\(/;
-    const tests: Source[] = readdirSync(SRC_DIR)
-        .filter((f) => /\.test\.tsx?$/.test(f) && f !== 'conformance-probes.test.ts')
-        .map((f) => ({ file: f, text: readFileSync(join(SRC_DIR, f), 'utf8') }));
+    // This file is excluded from its own scan: it holds the pattern below as a literal and asserts
+    // on nothing the SDK does.
+    const SPY =
+        /toHaveBeenCalled|toHaveBeenLastCalledWith|\.mock\.calls|vi\.spyOn|vi\.fn\(|getRequests\(|globalThis\.fetch\s*=(?!=)/;
+    const testFiles = (dir: string): string[] =>
+        readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+            const path = join(dir, entry.name);
+            if (entry.isDirectory()) return testFiles(path);
+            return /\.test\.tsx?$/.test(entry.name) && entry.name !== 'conformance-probes.test.ts' ? [path] : [];
+        });
+    const tests: Source[] = testFiles(SRC_DIR).map((path) => ({
+        file: relative(SRC_DIR, path),
+        text: readFileSync(path, 'utf8'),
+    }));
+
+    /**
+     * A "never attempt" clause is proven at the transport seam, not against the API (CONF-2):
+     * accepted state cannot tell a request never sent from one sent and refused. Each such count
+     * is named here, with its rule, and is the only spy its file holds.
+     */
+    const NEVER_ATTEMPT: Array<{ file: string; rule: string; line: RegExp }> = [
+        {
+            file: 'ref1-lists.contract.test.ts',
+            rule: 'REF-1: a held list is answered with no request',
+            line: /vi\.spyOn\(globalThis, 'fetch'\)/,
+        },
+        {
+            file: 'no-credentials.test.ts',
+            rule: 'WIRE-4: an unconfigured client sends nothing',
+            line: /vi\.spyOn\(globalThis, 'fetch'\)/,
+        },
+    ];
+    const exempt = (hit: string) => {
+        const [file, line] = hit.split(':');
+        const named = NEVER_ATTEMPT.find((n) => n.file === file);
+        const text = stripComments(tests.find((t) => t.file === file)?.text ?? '').split('\n')[Number(line) - 1] ?? '';
+        return !!named && named.line.test(text);
+    };
 
     it('reads the test files — the list is pinned', () => {
         expect(tests.map((t) => t.file).sort()).toEqual([
+            'docs-icu7.test.ts',
             'hooks.test.ts',
-            'legacy-keys.test.ts',
-            'rn-teardown.test.ts',
+            'legacy-keys.contract.test.ts',
+            'move.contract.test.ts',
+            'move.test.ts',
+            'msg6-previous-category.test.ts',
+            'mutation-report.test.ts',
+            'no-credentials.test.ts',
+            'placeholders.test.ts',
+            'ref1-lists.contract.test.ts',
+            'require-credentials.test.ts',
+            'rn-teardown.contract.test.ts',
+            'seed-files.test.ts',
             'server-messages.test.ts',
+            'snapshot.contract.test.ts',
             'snapshot.test.ts',
             'surface.test.ts',
             'teardown.test.ts',
+            'transform/babel.test.ts',
+            'transform/naming.test.ts',
+            'transform/transform.contract.test.ts',
             'upstream-precondition.test.ts',
         ]);
     });
 
     it('firing control: the probe hits a call-shape assertion', () => {
         expect(probe(SPY, synthetic("expect(vi.spyOn(api, 'post')).toHaveBeenCalled();")).length).toBeGreaterThan(0);
+        expect(
+            probe(SPY, synthetic('globalThis.fetch = (url) => { sent.push(url); return real(url); };'))
+        ).toHaveLength(1);
     });
 
-    it('no test asserts on spies, mock calls or outgoing requests', () => {
-        expect(probe(SPY, tests)).toEqual([]);
+    it('each named transport-seam count is where it is named, and is its file’s only spy', () => {
+        for (const n of NEVER_ATTEMPT) {
+            const hits = probe(
+                SPY,
+                tests.filter((t) => t.file === n.file)
+            );
+            expect(hits, n.rule).toHaveLength(1);
+            expect(hits.every(exempt), n.rule).toBe(true);
+        }
+    });
+
+    it('no other test asserts on spies, mock calls or outgoing requests', () => {
+        expect(probe(SPY, tests).filter((hit) => !exempt(hit))).toEqual([]);
     });
 });

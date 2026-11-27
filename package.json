@@ -1,7 +1,7 @@
-﻿{
+{
     "name": "langsys-js-react-native",
     "version": "0.1.0",
-    "description": "React Native binding for the Langsys translation SDK - hooks-first: the full t() catalog pipeline on Hermes, with injectable storage. Experimental.",
+    "description": "React Native binding for the Langsys translation SDK - hooks-first: the full t() catalog pipeline on Hermes, injectable storage, and a Babel plugin that turns interpolated values into placeholders. Experimental.",
     "author": "Langsys",
     "license": "MIT",
     "homepage": "https://github.com/langsys/langsys-js-react-native",
@@ -23,7 +23,13 @@
             "types": "./dist/index.d.ts",
             "import": "./dist/index.mjs",
             "require": "./dist/index.js"
-        }
+        },
+        "./babel": {
+            "types": "./dist/babel.d.ts",
+            "import": "./dist/babel.mjs",
+            "require": "./dist/babel.js"
+        },
+        "./package.json": "./package.json"
     },
     "files": [
         "dist",
@@ -39,8 +45,11 @@
         "build": "tsup",
         "build:watch": "tsup --watch",
         "typecheck": "tsc --noEmit",
-        "test": "vitest run",
-        "test:watch": "vitest",
+        "test": "vitest run --project unit",
+        "test:contract": "vitest run --project contract",
+        "test:watch": "vitest --project unit",
+        "tally:conformance": "node _dev_/tally-conformance.mjs",
+        "check:babel-entry": "node _dev_/check-babel-entry.mjs",
         "lint": "prettier --check .",
         "format": "prettier --write .",
         "prepublishOnly": "npm run build"
@@ -63,9 +72,11 @@
         "react-native": ">=0.73.0"
     },
     "dependencies": {
-        "langsys-js-typescript": "^0.6.5"
+        "langsys-js-typescript": "^0.7.5"
     },
     "devDependencies": {
+        "@babel/core": "^7.29.13",
+        "@types/babel__core": "^7.20.5",
         "@types/node": "^22.20.2",
         "@types/react": "^18.3.0",
         "@types/react-test-renderer": "^18.3.1",
